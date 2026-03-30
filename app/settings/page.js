@@ -1,32 +1,14 @@
 import AppShell from '@/components/AppShell';
-import { getDefaultMatchSettings } from '@/lib/matching';
-import { getSupabaseAdmin } from '@/lib/supabase';
 import MatchSettingsPanel from '@/components/MatchSettingsPanel';
 import GoogleSheetsSettingsPanel from '@/components/GoogleSheetsSettingsPanel';
 import { GOOGLE_SHEET_TAB_OPTIONS } from '@/lib/sheetsSchema';
-import { getIntegrationSettings } from '@/lib/integrationSettings';
-
-async function getMatchSettings() {
-  const defaults = getDefaultMatchSettings();
-  try {
-    const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase.from('match_settings').select('setting_name, setting_value');
-    if (error || !data?.length) return defaults;
-
-    return data.reduce((acc, row) => {
-      if (!(row.setting_name in defaults)) return acc;
-      const numeric = Number(row.setting_value);
-      acc[row.setting_name] = Number.isFinite(numeric) ? numeric : defaults[row.setting_name];
-      return acc;
-    }, { ...defaults });
-  } catch {
-    return defaults;
-  }
-}
+import { getMatchSettings, getSystemSettings } from '@/lib/backendService';
 
 export default async function SettingsPage() {
-  const settings = await getMatchSettings();
-  const googleSettings = await getIntegrationSettings();
+  const [settings, googleSettings] = await Promise.all([
+    getMatchSettings(),
+    getSystemSettings()
+  ]);
 
   return (
     <AppShell>
@@ -41,9 +23,10 @@ export default async function SettingsPage() {
             </div>
             <div className="card-list">
               <div className="card-row"><div>Auth</div><div className="muted">NextAuth credentials login</div></div>
-              <div className="card-row"><div>Database</div><div className="muted">Supabase Postgres</div></div>
-              <div className="card-row"><div>GHL</div><div className="muted">API key + subaccount sync</div></div>
-              <div className="card-row"><div>AI providers</div><div className="muted">ChatGPT, Gemini, OpenRouter, OpenClaw</div></div>
+              <div className="card-row"><div>Frontend</div><div className="muted">Next.js UI only</div></div>
+              <div className="card-row"><div>Backend</div><div className="muted">Google Apps Script web app</div></div>
+              <div className="card-row"><div>Database</div><div className="muted">Google Sheets tabs</div></div>
+              <div className="card-row"><div>Automation</div><div className="muted">Drive sync, normalization, dedupe, matching</div></div>
             </div>
           </div>
           <div className="panel">

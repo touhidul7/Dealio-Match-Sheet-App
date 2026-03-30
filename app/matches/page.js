@@ -1,26 +1,9 @@
 import AppShell from '@/components/AppShell';
 import DataIOPanel from '@/components/DataIOPanel';
-import { getSupabaseAdmin } from '@/lib/supabase';
-
-async function getMatches() {
-  const supabase = getSupabaseAdmin();
-  const { data } = await supabase.from('matches').select('*').order('overall_score', { ascending: false }).limit(100);
-  return data || [];
-}
-
-async function getTopByListing() {
-  const supabase = getSupabaseAdmin();
-  const { data } = await supabase
-    .from('top_50_by_listing')
-    .select('*')
-    .order('listing_id', { ascending: true })
-    .order('buyer_rank', { ascending: true })
-    .limit(200);
-  return data || [];
-}
+import { getMatches, getTop50 } from '@/lib/backendService';
 
 export default async function MatchesPage() {
-  const [matches, topByListing] = await Promise.all([getMatches(), getTopByListing()]);
+  const [matches, topByListing] = await Promise.all([getMatches(), getTop50()]);
 
   return (
     <AppShell>
@@ -46,7 +29,7 @@ export default async function MatchesPage() {
           </thead>
           <tbody>
             {matches.length ? matches.map((match) => (
-              <tr key={match.id}>
+              <tr key={match.match_id || `${match.match_run_id}-${match.listing_id}-${match.buyer_id}`}>
                 <td>{match.match_run_id || '-'}</td>
                 <td>{match.listing_title || match.listing_id}</td>
                 <td>{match.buyer_name || match.buyer_id}</td>
@@ -74,7 +57,7 @@ export default async function MatchesPage() {
           </thead>
           <tbody>
             {topByListing.length ? topByListing.map((row) => (
-              <tr key={row.id}>
+              <tr key={`${row.listing_id}-${row.buyer_rank}-${row.buyer_id}`}>
                 <td>{row.listing_title || row.listing_id}</td>
                 <td>{row.buyer_rank}</td>
                 <td>{row.buyer_name || row.buyer_id}</td>

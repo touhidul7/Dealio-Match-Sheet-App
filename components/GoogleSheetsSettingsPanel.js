@@ -1,101 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
 export default function GoogleSheetsSettingsPanel({ initialSettings, tabOptions }) {
   const [formState, setFormState] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
-  const [spreadsheets, setSpreadsheets] = useState([]);
-  const [tabsBySheet, setTabsBySheet] = useState({});
-
-  const connected = useMemo(() => Boolean(formState.gsheets_refresh_token), [formState.gsheets_refresh_token]);
 
   function setValue(key, value) {
     setFormState((current) => ({ ...current, [key]: value }));
   }
 
-  const loadSpreadsheets = useCallback(async () => {
-    const loadPromise = (async () => {
-      const response = await fetch('/api/google-sheets/spreadsheets');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Failed to load spreadsheets.');
-      setSpreadsheets(data.files || []);
-      return data;
-    })();
-
-    try {
-      await loadPromise;
-    } catch (error) {
-      setStatus(error.message || 'Failed to load spreadsheets.');
-    }
-  }, []);
-
-  const loadTabs = useCallback(async (spreadsheetId, force = false) => {
-    if (!spreadsheetId) return;
-    if (!force && Array.isArray(tabsBySheet[spreadsheetId])) return;
-    try {
-      const response = await fetch(`/api/google-sheets/worksheets?spreadsheetId=${encodeURIComponent(spreadsheetId)}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Failed to load worksheets.');
-      setTabsBySheet((current) => ({ ...current, [spreadsheetId]: data.tabs || [] }));
-    } catch (error) {
-      setStatus(error.message || 'Failed to load worksheets.');
-    }
-  }, [tabsBySheet]);
-
-  function openAuthPopup(target) {
-    const popup = window.open(
-      `/api/google-oauth/start?target=${encodeURIComponent(target)}`,
-      'google_oauth_popup',
-      'width=620,height=740,menubar=no,toolbar=no,status=no'
-    );
-    if (!popup) {
-      setStatus('Popup blocked. Please allow popups for this site.');
-      toast.error('Popup blocked. Please allow popups for this site.');
-      return;
-    }
-    toast('Complete Google sign-in in the popup window.');
-  }
-
   useEffect(() => {
-    if (!connected) return;
-    loadSpreadsheets();
-    if (formState.gsheets_buyers_spreadsheet_id) loadTabs(formState.gsheets_buyers_spreadsheet_id);
-    if (formState.gsheets_listings_spreadsheet_id) loadTabs(formState.gsheets_listings_spreadsheet_id);
-    if (formState.gsheets_matching_spreadsheet_id) loadTabs(formState.gsheets_matching_spreadsheet_id);
-  }, [
-    connected,
-    formState.gsheets_buyers_spreadsheet_id,
-    formState.gsheets_listings_spreadsheet_id,
-    formState.gsheets_matching_spreadsheet_id,
-    loadSpreadsheets,
-    loadTabs
-  ]);
-
-  useEffect(() => {
-    function onMessage(event) {
-      if (!event?.data?.type) return;
-      if (event.data.type === 'google-oauth-success') {
-        setFormState((current) => ({
-          ...current,
-          gsheets_enabled: 'true',
-          gsheets_auth_mode: 'oauth'
-        }));
-        setStatus('Google account connected. Loading spreadsheets...');
-        toast.success('Google account connected.');
-        loadSpreadsheets();
-      }
-      if (event.data.type === 'google-oauth-error') {
-        setStatus(event.data.error || 'Google authentication failed.');
-        toast.error(event.data.error || 'Google authentication failed.');
-      }
-    }
-
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [loadSpreadsheets]);
+    setFormState(initialSettings);
+  }, [initialSettings]);
 
   async function saveSettings(event) {
     event.preventDefault();
@@ -158,17 +77,9 @@ export default function GoogleSheetsSettingsPanel({ initialSettings, tabOptions 
     }
   }
 
-  const buyersTabs = tabsBySheet[formState.gsheets_buyers_spreadsheet_id] || tabOptions.buyers || [];
-  const listingsTabs = tabsBySheet[formState.gsheets_listings_spreadsheet_id] || tabOptions.listings || [];
-  const matchingTabs = tabsBySheet[formState.gsheets_matching_spreadsheet_id] || tabOptions.matching || [];
-
-  const buyersSheetSelected = Boolean(formState.gsheets_buyers_spreadsheet_id);
-  const listingsSheetSelected = Boolean(formState.gsheets_listings_spreadsheet_id);
-  const matchingSheetSelected = Boolean(formState.gsheets_matching_spreadsheet_id);
-
   return (
     <form className="panel form" onSubmit={saveSettings}>
-      <div className="heading"><h2>Google Sheets</h2></div>
+      <div className="heading"><h2>Apps Script + Google Sheets</h2></div>
 
       <label className="muted" style={{ display: 'grid', gap: 8 }}>
         <span>Enable Google Sheets integration</span>
@@ -178,9 +89,9 @@ export default function GoogleSheetsSettingsPanel({ initialSettings, tabOptions 
         </select>
       </label>
 
-      <button className="button" type="button" onClick={() => openAuthPopup('buyers')}>
-        {connected ? 'Reconnect Google account' : 'Connect Google account'}
-      </button>
+      <div className="muted">
+        Next.js is now the UI only. Apps Script owns automation, Drive access, and all Google Sheets reads and writes.
+      </div>
 
       <div className="heading"><h3>Advisor Drive Folder Mapping</h3></div>
       <label className="muted" style={{ display: 'grid', gap: 8 }}>
@@ -199,200 +110,64 @@ export default function GoogleSheetsSettingsPanel({ initialSettings, tabOptions 
 
       <div className="heading"><h3>Dealio_Buyers_Master</h3></div>
       <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>Select spreadsheet</span>
-        <select
-          className="select"
-          value={formState.gsheets_buyers_spreadsheet_id || ''}
-          onChange={(e) => {
-            const spreadsheetId = e.target.value;
-            setValue('gsheets_buyers_spreadsheet_id', spreadsheetId);
-            loadTabs(spreadsheetId);
-          }}
-        >
-          <option value="">Select buyers spreadsheet</option>
-          {spreadsheets.map((sheet) => <option key={sheet.id} value={sheet.id}>{sheet.name}</option>)}
-        </select>
+        <span>Buyers spreadsheet ID</span>
+        <input className="input" value={formState.gsheets_buyers_spreadsheet_id || ''} onChange={(e) => setValue('gsheets_buyers_spreadsheet_id', e.target.value)} />
       </label>
-
-      <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>1. Select buyers_raw_imports worksheet</span>
-        <select
-          className="select"
-          disabled={!buyersSheetSelected}
-          value={formState.gsheets_buyers_raw_imports_tab || 'buyers_raw_imports'}
-          onChange={(e) => setValue('gsheets_buyers_raw_imports_tab', e.target.value)}
-        >
-          {buyersTabs.map((tab) => <option key={tab} value={tab}>{tab}</option>)}
-        </select>
-      </label>
-      <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>2. Select buyers_master worksheet</span>
-        <select
-          className="select"
-          disabled={!buyersSheetSelected}
-          value={formState.gsheets_buyers_master_tab || 'buyers_master'}
-          onChange={(e) => setValue('gsheets_buyers_master_tab', e.target.value)}
-        >
-          {buyersTabs.map((tab) => <option key={tab} value={tab}>{tab}</option>)}
-        </select>
-      </label>
-      <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>3. Select buyers_dedupe_review worksheet</span>
-        <select
-          className="select"
-          disabled={!buyersSheetSelected}
-          value={formState.gsheets_buyers_dedupe_review_tab || 'buyers_dedupe_review'}
-          onChange={(e) => setValue('gsheets_buyers_dedupe_review_tab', e.target.value)}
-        >
-          {buyersTabs.map((tab) => <option key={tab} value={tab}>{tab}</option>)}
-        </select>
-      </label>
-      <button
-        className="button"
-        type="button"
-        disabled={!buyersSheetSelected}
-        onClick={() => loadTabs(formState.gsheets_buyers_spreadsheet_id, true)}
-      >
-        Refresh buyers worksheets
-      </button>
+      {tabOptions.buyers.map((tab) => (
+        <label key={tab} className="muted" style={{ display: 'grid', gap: 8 }}>
+          <span>{tab}</span>
+          <input className="input" value={formState[`gsheets_${tab === 'buyers_master' ? 'buyers_master_tab' : tab === 'buyers_raw_imports' ? 'buyers_raw_imports_tab' : 'buyers_dedupe_review_tab'}`] || tab} onChange={(e) => {
+            const key = tab === 'buyers_master'
+              ? 'gsheets_buyers_master_tab'
+              : tab === 'buyers_raw_imports'
+                ? 'gsheets_buyers_raw_imports_tab'
+                : 'gsheets_buyers_dedupe_review_tab';
+            setValue(key, e.target.value);
+          }} />
+        </label>
+      ))}
       <hr style={{ opacity: 0.2, width: '100%' }} />
 
       <div className="heading"><h3>Dealio_Listings_Master</h3></div>
       <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>Select spreadsheet</span>
-        <select
-          className="select"
-          value={formState.gsheets_listings_spreadsheet_id || ''}
-          onChange={(e) => {
-            const spreadsheetId = e.target.value;
-            setValue('gsheets_listings_spreadsheet_id', spreadsheetId);
-            loadTabs(spreadsheetId);
-          }}
-        >
-          <option value="">Select listings spreadsheet</option>
-          {spreadsheets.map((sheet) => <option key={sheet.id} value={sheet.id}>{sheet.name}</option>)}
-        </select>
+        <span>Listings spreadsheet ID</span>
+        <input className="input" value={formState.gsheets_listings_spreadsheet_id || ''} onChange={(e) => setValue('gsheets_listings_spreadsheet_id', e.target.value)} />
       </label>
-
       <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>1. Select listings_master worksheet</span>
-        <select
-          className="select"
-          disabled={!listingsSheetSelected}
-          value={formState.gsheets_listings_master_tab || 'listings_master'}
-          onChange={(e) => setValue('gsheets_listings_master_tab', e.target.value)}
-        >
-          {listingsTabs.map((tab) => <option key={tab} value={tab}>{tab}</option>)}
-        </select>
+        <span>listings_raw</span>
+        <input className="input" value={formState.gsheets_listings_raw_tab || 'listings_raw'} onChange={(e) => setValue('gsheets_listings_raw_tab', e.target.value)} />
       </label>
-      <button
-        className="button"
-        type="button"
-        disabled={!listingsSheetSelected}
-        onClick={() => loadTabs(formState.gsheets_listings_spreadsheet_id, true)}
-      >
-        Refresh listings worksheets
+      <label className="muted" style={{ display: 'grid', gap: 8 }}>
+        <span>listings_master</span>
+        <input className="input" value={formState.gsheets_listings_master_tab || 'listings_master'} onChange={(e) => setValue('gsheets_listings_master_tab', e.target.value)} />
+      </label>
+      <button className="button" type="button" onClick={() => runAction('/api/listings/process-raw', null, 'Raw listings processed.')}>
+        Process raw listings into master
       </button>
       <hr style={{ opacity: 0.2, width: '100%' }} />
 
       <div className="heading"><h3>Dealio_Matching_Engine</h3></div>
       <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>Select spreadsheet</span>
-        <select
-          className="select"
-          value={formState.gsheets_matching_spreadsheet_id || ''}
-          onChange={(e) => {
-            const spreadsheetId = e.target.value;
-            setValue('gsheets_matching_spreadsheet_id', spreadsheetId);
-            loadTabs(spreadsheetId);
-          }}
-        >
-          <option value="">Select matching spreadsheet</option>
-          {spreadsheets.map((sheet) => <option key={sheet.id} value={sheet.id}>{sheet.name}</option>)}
-        </select>
+        <span>Matching spreadsheet ID</span>
+        <input className="input" value={formState.gsheets_matching_spreadsheet_id || ''} onChange={(e) => setValue('gsheets_matching_spreadsheet_id', e.target.value)} />
       </label>
-
-      <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>1. Select match_results worksheet</span>
-        <select
-          className="select"
-          disabled={!matchingSheetSelected}
-          value={formState.gsheets_match_results_tab || 'match_results'}
-          onChange={(e) => setValue('gsheets_match_results_tab', e.target.value)}
-        >
-          {matchingTabs.map((tab) => <option key={tab} value={tab}>{tab}</option>)}
-        </select>
-      </label>
-      <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>2. Select top_50_by_listing worksheet</span>
-        <select
-          className="select"
-          disabled={!matchingSheetSelected}
-          value={formState.gsheets_top50_tab || 'top_50_by_listing'}
-          onChange={(e) => setValue('gsheets_top50_tab', e.target.value)}
-        >
-          {matchingTabs.map((tab) => <option key={tab} value={tab}>{tab}</option>)}
-        </select>
-      </label>
-      <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>3. Select match_settings worksheet</span>
-        <select
-          className="select"
-          disabled={!matchingSheetSelected}
-          value={formState.gsheets_match_settings_tab || 'match_settings'}
-          onChange={(e) => setValue('gsheets_match_settings_tab', e.target.value)}
-        >
-          {matchingTabs.map((tab) => <option key={tab} value={tab}>{tab}</option>)}
-        </select>
-      </label>
-      <button
-        className="button"
-        type="button"
-        disabled={!matchingSheetSelected}
-        onClick={() => loadTabs(formState.gsheets_matching_spreadsheet_id, true)}
-      >
-        Refresh matching worksheets
-      </button>
-
-      <label className="muted" style={{ display: 'grid', gap: 8 }}>
-        <span>Or type worksheet name manually (optional)</span>
-        <input
-          className="input"
-          disabled={!matchingSheetSelected}
-          placeholder="match_results"
-          value={formState.gsheets_match_results_tab || ''}
-          onChange={(e) => setValue('gsheets_match_results_tab', e.target.value)}
-        />
-      </label>
+      {['gsheets_match_results_tab', 'gsheets_top50_tab', 'gsheets_match_settings_tab', 'gsheets_sync_logs_tab', 'gsheets_match_runs_tab', 'gsheets_advisor_file_imports_tab'].map((key) => (
+        <label key={key} className="muted" style={{ display: 'grid', gap: 8 }}>
+          <span>{key.replace('gsheets_', '').replace('_tab', '')}</span>
+          <input className="input" value={formState[key] || ''} onChange={(e) => setValue(key, e.target.value)} />
+        </label>
+      ))}
 
       <button className="button" type="submit" disabled={saving}>
         {saving ? 'Saving...' : 'Save Google settings'}
       </button>
 
       <div className="grid" style={{ gap: 10, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-        <button className="button" type="button" onClick={() => runAction('/api/google-sheets/sync/buyers', null, 'Buyer sync completed.')}>
-          Sync buyers from Sheets
+        <button className="button" type="button" onClick={() => runAction('/api/dedupe/buyers/run', null, 'Buyer dedupe run completed.')}>
+          Run buyer dedupe
         </button>
-        <button className="button" type="button" onClick={() => runAction('/api/google-sheets/export', { target: 'buyers' }, 'Buyers exported to Sheets.')}>
-          Export buyers to Sheets
-        </button>
-        <button className="button" type="button" onClick={() => runAction('/api/google-sheets/export', { target: 'buyers_raw_imports' }, 'Buyers raw imports exported to Sheets.')}>
-          Export buyers_raw_imports
-        </button>
-        <button className="button" type="button" onClick={() => runAction('/api/google-sheets/export', { target: 'buyers_dedupe_review' }, 'Buyers dedupe review exported to Sheets.')}>
-          Export buyers_dedupe_review
-        </button>
-        <button className="button" type="button" onClick={() => runAction('/api/google-sheets/export', { target: 'listings' }, 'Listings exported to Sheets.')}>
-          Export listings to Sheets
-        </button>
-        <button className="button" type="button" onClick={() => runAction('/api/google-sheets/export', { target: 'matches' }, 'Matches exported to Sheets.')}>
-          Export matches to Sheets
-        </button>
-        <button className="button" type="button" onClick={() => runAction('/api/google-sheets/export', { target: 'top50' }, 'Top 50 exported to Sheets.')}>
-          Export top 50 to Sheets
-        </button>
-        <button className="button" type="button" onClick={() => runAction('/api/google-sheets/export', { target: 'match_settings' }, 'Match settings exported to Sheets.')}>
-          Export match settings to Sheets
+        <button className="button" type="button" onClick={() => runAction('/api/match/run', null, 'Match engine completed.')}>
+          Run match engine
         </button>
       </div>
 

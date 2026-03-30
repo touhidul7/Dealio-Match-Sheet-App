@@ -1,16 +1,17 @@
-import { getIntegrationSettings, upsertIntegrationSettings } from '@/lib/integrationSettings';
 import { GOOGLE_SHEET_DEFAULTS, GOOGLE_SHEET_TAB_OPTIONS } from '@/lib/sheetsSchema';
 
 export async function GET() {
   try {
-    const settings = await getIntegrationSettings();
+    const { callAppsScript } = await import('@/lib/appsScriptClient');
+    const settings = await callAppsScript('settings.system.get', { method: 'GET' });
     return Response.json({
       settings,
       defaults: GOOGLE_SHEET_DEFAULTS,
       tab_options: GOOGLE_SHEET_TAB_OPTIONS
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    const { jsonErrorResponse } = await import('@/lib/routeHandlers');
+    return jsonErrorResponse(error);
   }
 }
 
@@ -27,10 +28,11 @@ export async function PUT(request) {
       return Response.json({ error: 'No valid Google Sheets settings provided.' }, { status: 400 });
     }
 
-    await upsertIntegrationSettings(safePayload);
-    const settings = await getIntegrationSettings();
+    const { callAppsScript } = await import('@/lib/appsScriptClient');
+    const settings = await callAppsScript('settings.system.update', { payload: safePayload });
     return Response.json({ success: true, settings });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    const { jsonErrorResponse } = await import('@/lib/routeHandlers');
+    return jsonErrorResponse(error);
   }
 }

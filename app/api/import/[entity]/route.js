@@ -1,7 +1,7 @@
 import { parseTabularFile } from '@/lib/fileInterop';
 import { mapListingRowToDb } from '@/lib/dataMappers';
-import { buildRawImportRows, ingestRawBuyerImports, processPendingRawBuyerImports } from '@/lib/buyerIngestion';
-import { getSupabaseAdmin } from '@/lib/supabase';
+import { callAppsScript } from '@/lib/appsScriptClient';
+import { jsonErrorResponse } from '@/lib/routeHandlers';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -59,40 +59,32 @@ export async function POST(request, { params }) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const parsedRows = parseTabularFile({ filename: file.name || '', buffer });
-    const supabase = getSupabaseAdmin();
 
     if (entity === 'buyers') {
-      const importBatchId = `FILE-${Date.now()}`;
-      const rawRows = buildRawImportRows(parsedRows, {
-        importBatchId,
-        sourceFileName: file.name || ''
+      const data = await callAppsScript('buyers.import_rows', {
+        payload: { filename: file.name || '', rows: parsedRows }
       });
-      const ingested = await ingestRawBuyerImports(rawRows);
-      const processed = await processPendingRawBuyerImports({ importBatchId });
-      return Response.json({
-        success: true,
-        source_rows: parsedRows.length,
-        raw_inserted: ingested.inserted,
-        ...processed
-      });
+      return Response.json(data);
     }
 
     if (entity === 'listings') {
       const rows = parsedRows.map(mapListingRowToDb).filter((row) => row.listing_title);
-      const { data, error } = await supabase.from('listings').insert(rows).select('id');
-      if (error) throw new Error(error.message);
-      return Response.json({ success: true, source_rows: parsedRows.length, inserted: data?.length || 0 });
+      const data = await callAppsScript('listings.import_rows', {
+        payload: { filename: file.name || '', rows }
+      });
+      return Response.json(data);
     }
 
     if (entity === 'matches') {
       const rows = parsedRows.map(mapMatchRowToDb);
-      const { data, error } = await supabase.from('matches').insert(rows).select('id');
-      if (error) throw new Error(error.message);
-      return Response.json({ success: true, source_rows: parsedRows.length, inserted: data?.length || 0 });
+      const data = await callAppsScript('matches.import_rows', {
+        payload: { filename: file.name || '', rows }
+      });
+      return Response.json(data);
     }
 
     return Response.json({ error: 'Unsupported import entity.' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return jsonErrorResponse(error);
   }
 }

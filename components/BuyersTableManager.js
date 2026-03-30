@@ -9,6 +9,10 @@ function moneyRange(min, max) {
   return `$${min ?? 0} - $${max ?? 'open'}`;
 }
 
+function getBuyerRowId(row) {
+  return row.id || row.buyer_id || row.normalized_email || row.normalized_phone || `${row.full_name || 'buyer'}-${row.email || ''}-${row.phone || ''}`;
+}
+
 export default function BuyersTableManager() {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
@@ -59,7 +63,7 @@ export default function BuyersTableManager() {
   }
 
   function startEdit(row) {
-    setEditingId(row.id);
+    setEditingId(getBuyerRowId(row));
     setDraft({
       full_name: row.full_name || '',
       email: row.email || '',
@@ -175,10 +179,11 @@ export default function BuyersTableManager() {
           {loading ? <tr><td colSpan="11" className="muted">Loading...</td></tr> : null}
           {!loading && !rows.length ? <tr><td colSpan="11" className="muted">No buyers found.</td></tr> : null}
           {!loading && rows.map((row) => {
-            const editing = editingId === row.id;
+            const rowId = getBuyerRowId(row);
+            const editing = editingId === rowId;
             return (
-              <tr key={row.id}>
-                <td><input type="checkbox" checked={selected.includes(row.id)} onChange={() => toggleSelect(row.id)} /></td>
+              <tr key={rowId}>
+                <td><input type="checkbox" checked={selected.includes(rowId)} onChange={() => toggleSelect(rowId)} /></td>
                 <td>{editing ? <input className="input" value={draft.full_name || ''} onChange={(e) => setDraft({ ...draft, full_name: e.target.value })} /> : (row.full_name || '-')}</td>
                 <td>{editing ? <input className="input" value={draft.email || ''} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /> : (row.email || '-')}</td>
                 <td>{editing ? <input className="input" value={draft.phone || ''} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /> : (row.phone || '-')}</td>
@@ -218,7 +223,7 @@ export default function BuyersTableManager() {
                       <button className="button icon-btn" type="button" title="Edit buyer" onClick={() => startEdit(row)}>
                         <FaEdit />
                       </button>
-                      <button className="button icon-btn" type="button" title="Delete buyer" onClick={() => deleteOne(row.id)}>
+                      <button className="button icon-btn" type="button" title="Delete buyer" onClick={() => deleteOne(rowId)}>
                         <FaTrash />
                       </button>
                     </div>

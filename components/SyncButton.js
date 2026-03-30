@@ -12,16 +12,16 @@ export default function SyncButton() {
     setMessage('');
 
     const syncPromise = (async () => {
-      const response = await fetch('/api/buyers/sync', { method: 'POST' });
+      const response = await fetch('/api/google-drive/sync/advisors', { method: 'POST' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Sync failed.');
-      setMessage(`Synced ${data.count} buyers.`);
+      setMessage(`Imported ${data.files_imported || 0} advisor files and processed ${data.processed_rows || 0} buyer rows.`);
       return data;
     })();
 
     toast.promise(syncPromise, {
-      loading: 'Syncing buyers...',
-      success: (data) => `Synced ${data.count} buyers.`,
+      loading: 'Syncing advisor CSV folders...',
+      success: (data) => `Imported ${data.files_imported || 0} advisor files.`,
       error: (error) => error.message || 'Sync failed.'
     });
 
@@ -37,7 +37,7 @@ export default function SyncButton() {
   return (
     <div>
       <button className="button" onClick={handleClick} disabled={loading}>
-        {loading ? 'Syncing...' : 'Sync GHL Buyers'}
+        {loading ? 'Syncing...' : 'Sync Advisor CSV Folders'}
       </button>
       {message ? <div className="muted" style={{ marginTop: 10 }}>{message}</div> : null}
     </div>
