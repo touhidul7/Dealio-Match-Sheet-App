@@ -36,9 +36,9 @@ export default function SyncButton() {
 
   return (
     <div>
-      <button className="button" onClick={handleClick} disabled={loading}>
+      {/* <button className="button" onClick={handleClick} disabled={loading}>
         {loading ? 'Syncing...' : 'Sync Advisor CSV Folders'}
-      </button>
+      </button> */}
       {message ? <div className="muted" style={{ marginTop: 10 }}>{message}</div> : null}
     </div>
   );

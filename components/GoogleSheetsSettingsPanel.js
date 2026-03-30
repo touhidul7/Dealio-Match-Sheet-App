@@ -126,6 +126,9 @@ export default function GoogleSheetsSettingsPanel({ initialSettings, tabOptions 
           }} />
         </label>
       ))}
+      <button className="button" type="button" onClick={() => runAction('/api/google-sheets/sync/buyers', null, 'Raw buyers processed.')}>
+        Process raw buyers into master
+      </button>
       <hr style={{ opacity: 0.2, width: '100%' }} />
 
       <div className="heading"><h3>Dealio_Listings_Master</h3></div>
